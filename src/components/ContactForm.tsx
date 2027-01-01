@@ -36,6 +36,7 @@ const ContactFormSchema = z.object({
     .trim()
     .min(10, { message: 'Message must be at least 10 characters.' })
     .max(3000, { message: 'Message must be 3000 characters or less.' }),
+  website: z.string().optional(),
 });
 
 type ContactFormValues = z.infer<typeof ContactFormSchema>;
@@ -60,6 +61,7 @@ export function ContactForm({ onBookedClick }: ContactFormProps) {
       service: '',
       software: '',
       message: '',
+      website: '',
     },
   });
 
@@ -96,7 +98,10 @@ export function ContactForm({ onBookedClick }: ContactFormProps) {
         const response = await fetch('/api/contact', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(cleaned),
+          body: JSON.stringify({
+            ...cleaned,
+            website: (values.website ?? '').trim(),
+          }),
         });
         if (!response.ok) {
           throw new Error('Failed to send notification email.');
@@ -191,6 +196,19 @@ export function ContactForm({ onBookedClick }: ContactFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <div
+          aria-hidden="true"
+          className="absolute left-[-9999px] top-auto h-0 w-0 overflow-hidden opacity-0 pointer-events-none"
+        >
+          <label htmlFor="contact-website">Website</label>
+          <input
+            id="contact-website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            {...form.register('website')}
+          />
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <FormField
             control={form.control}

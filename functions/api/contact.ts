@@ -1,6 +1,11 @@
+interface RateLimiterBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 interface CloudflareEnv {
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
+  SEND_RATE_LIMITER?: RateLimiterBinding;
 }
 
 interface PagesContext {
@@ -25,6 +30,13 @@ const CALENDLY_URL = 'https://calendly.com/prospeera7';
 const ADMIN_NOTIFY_EMAIL = 'prospeera7@gmail.com';
 const DEFAULT_FROM_EMAIL = 'onboarding@resend.dev';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_BODY_BYTES = 32 * 1024; // 32 KB
+
+const ALLOWED_ORIGIN_HOSTS = new Set([
+  'prospeera.com',
+  'www.prospeera.com',
+  'prospeera.prospeera7.workers.dev',
+]);
 
 function escapeHtml(text: string): string {
   return text
@@ -35,9 +47,33 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function isAllowedOrigin(request: Request): boolean {
+  const origin = request.headers.get('Origin');
+  // Allow same-origin requests without an Origin header (e.g., direct server checks)
+  if (!origin) return true;
+
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const requestHost = new URL(request.url).host.toLowerCase();
+
+    if (originHost === requestHost) return true;
+    if (ALLOWED_ORIGIN_HOSTS.has(originHost)) return true;
+    if (originHost.endsWith('.pages.dev')) return true;
+    if (originHost.startsWith('localhost:') || originHost === 'localhost') return true;
+    if (originHost.startsWith('127.0.0.1:') || originHost === '127.0.0.1') return true;
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function validateContactPayload(
   raw: unknown
-): { ok: true; data: ValidatedContact } | { ok: false; issues: ValidationIssue[] } {
+):
+  | { ok: true; spam: true }
+  | { ok: true; spam: false; data: ValidatedContact }
+  | { ok: false; issues: ValidationIssue[] } {
   if (typeof raw !== 'object' || raw === null) {
     return {
       ok: false,
@@ -46,6 +82,12 @@ function validateContactPayload(
   }
 
   const input = raw as Record<string, unknown>;
+
+  // Hidden honeypot trap: real users leave this empty, bots fill it.
+  if (typeof input.website === 'string' && input.website.trim().length > 0) {
+    return { ok: true, spam: true };
+  }
+
   const issues: ValidationIssue[] = [];
 
   const name = typeof input.name === 'string' ? input.name.trim() : '';
@@ -103,6 +145,7 @@ function validateContactPayload(
 
   return {
     ok: true,
+    spam: false,
     data: { name, email, service, software, message },
   };
 }
@@ -143,9 +186,47 @@ async function sendResendEmail(
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  // 1. Block cross-origin spam posts from untrusted sites
+  if (!isAllowedOrigin(context.request)) {
+    return jsonResponse({ error: 'Forbidden origin.' }, 403);
+  }
+
+  // 2. Enforce optional Cloudflare Rate Limiting binding if configured
+  if (context.env.SEND_RATE_LIMITER) {
+    const clientIp =
+      context.request.headers.get('CF-Connecting-IP') ||
+      context.request.headers.get('X-Forwarded-For') ||
+      'unknown';
+    try {
+      const { success } = await context.env.SEND_RATE_LIMITER.limit({ key: clientIp });
+      if (!success) {
+        return jsonResponse({ error: 'Too many requests. Please try again in a minute.' }, 429);
+      }
+    } catch (rateError) {
+      console.warn('Rate limiter check failed:', rateError);
+    }
+  }
+
+  // 3. Cap request body size (32 KB)
+  const contentLengthHeader = context.request.headers.get('Content-Length');
+  if (contentLengthHeader && Number(contentLengthHeader) > MAX_BODY_BYTES) {
+    return jsonResponse({ error: 'Request payload too large.' }, 413);
+  }
+
+  let rawText: string;
+  try {
+    rawText = await context.request.text();
+  } catch {
+    return jsonResponse([{ path: [], message: 'Invalid request body.' }], 400);
+  }
+
+  if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
+    return jsonResponse({ error: 'Request payload too large.' }, 413);
+  }
+
   let rawBody: unknown;
   try {
-    rawBody = await context.request.json();
+    rawBody = JSON.parse(rawText);
   } catch {
     return jsonResponse([{ path: [], message: 'Invalid JSON request body.' }], 400);
   }
@@ -153,6 +234,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const validation = validateContactPayload(rawBody);
   if (!validation.ok) {
     return jsonResponse(validation.issues, 400);
+  }
+
+  // Silently accept honeypot-flagged bot submissions without sending emails
+  if (validation.spam) {
+    return jsonResponse({
+      message: 'Message received successfully!',
+      emailConfigured: true,
+      adminEmailSent: false,
+      autoReplySent: false,
+    });
   }
 
   try {
@@ -164,8 +255,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const safeMessage = escapeHtml(message).replace(/\n/g, '<br />');
     const firstName = escapeHtml(name.split(/\s+/)[0] || name);
 
-    const apiKey = context.env.RESEND_API_KEY;
-    const fromEmail = context.env.RESEND_FROM_EMAIL || DEFAULT_FROM_EMAIL;
+    const apiKey = context.env.RESEND_API_KEY?.trim();
+    const fromEmail = context.env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM_EMAIL;
 
     let adminEmailSent = false;
     let autoReplySent = false;
