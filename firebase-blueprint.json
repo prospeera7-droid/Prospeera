@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "A prospective client inquiry submitted via the Prospeera public contact form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Full name of the prospect."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Contact email address of the prospect."
+        },
+        "service": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional requested accounting service."
+        },
+        "software": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional primary accounting software used by the prospect."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000,
+          "description": "Inquiry message describing workload, timeline, or goals."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Booked", "Closed"],
+          "description": "Admin-managed lead pipeline status."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Private internal follow-up notes managed by admins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set strictly on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every modification."
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "service",
+        "software",
+        "message",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Trusted administrator record allowing access to private lead management. Managed strictly via Firebase Console.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified email address of the admin user."
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Publicly creatable (strictly validated) lead submissions. Reads, lists, updates, and deletes are restricted exclusively to verified Prospeera administrators."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Read-only admin allowlist documents keyed by Firebase Auth UID. Client writes are completely denied."
+    }
+  }
+}

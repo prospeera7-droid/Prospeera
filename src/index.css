@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+
+    --background: 0 0% 100%;
+    --foreground: 210 79% 34%; /* Original Prospeera Blue #145D99 */
+
+    --brand: 210 79% 34%; /* #145D99 */
+    --brand-foreground: 0 0% 100%;
+
+    --surface: 210 35% 98%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 210 79% 34%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 79% 34%;
+
+    --primary: 0 100% 60%; /* Original Prospeera Red #FF3131 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 210 79% 28%;
+
+    --muted: 210 25% 96%;
+    --muted-foreground: 215 16% 40%;
+
+    --accent: 210 40% 96%;
+    --accent-foreground: 210 79% 34%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 214 25% 89%;
+    --input: 214 25% 88%;
+    --ring: 0 100% 60%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+  }
+  body {
+    @apply bg-background text-foreground;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  input,
+  textarea {
+    @apply caret-foreground;
+  }
+}

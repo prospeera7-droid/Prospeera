@@ -1,5 +1,0 @@
-
-runConfig:
-  secrets:
-    - secret: RESEND_API_KEY
-      environmentVariable: RESEND_API_KEY

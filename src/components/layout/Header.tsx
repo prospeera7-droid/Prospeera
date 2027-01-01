@@ -1,14 +1,8 @@
-
-'use client';
-
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { usePathname } from 'next/navigation';
-import Image from 'next/image';
 
 const navLinks = [
   { href: '/', label: 'Home' },
@@ -21,14 +15,16 @@ const navLinks = [
 export function Header() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const pathname = usePathname();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      setIsScrolled(y > 10);
     };
-    window.addEventListener('scroll', handleScroll);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -36,49 +32,96 @@ export function Header() {
     setIsOpen(false);
   }, [pathname]);
 
-  const handleLogoClick = () => {
-    router.push('/');
-  };
-
   return (
-    <header className={cn(
-      "fixed top-4 left-1/2 -translate-x-1/2 w-[95%] max-w-7xl transition-all duration-300 rounded-lg z-50",
-      isScrolled ? "bg-background/80 backdrop-blur-sm shadow-lg border" : "bg-transparent border-transparent"
-    )}>
-      <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
-        <div onClick={handleLogoClick} className="inline-block cursor-pointer">
-          <Image src="/logo.png" alt="Prospeera Logo" width={300} height={58} priority className="mix-blend-color-burn dark:mix-blend-lighten" />
-        </div>
+    <header
+      className="fixed top-0 left-0 right-0 z-50 px-3 sm:px-5 pt-4 pointer-events-none"
+      style={{ transform: 'translate3d(0, 0, 0)' }}
+    >
+      <div
+        className={cn(
+          'pointer-events-auto relative mx-auto max-w-7xl flex h-20 items-center justify-between gap-8 px-4 md:px-6 rounded-lg transition-[background-color,box-shadow,border-color] duration-200 border',
+          isScrolled || isOpen
+            ? 'bg-background/95 shadow-lg border-border'
+            : 'bg-background/80 shadow-none border-transparent'
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="inline-flex items-center cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
+          aria-label="Prospeera Home"
+        >
+          <img
+            src="/logo.png"
+            alt="Prospeera Logo"
+            className="h-9 sm:h-11 w-auto object-contain"
+          />
+        </button>
 
         <nav className="hidden md:flex items-center space-x-6">
-          {navLinks.map(({ href, label }) => (
-            <Link key={href} href={href} className="text-sm font-medium hover:underline underline-offset-4 transition-colors">
-              {label}
-            </Link>
-          ))}
-          <Button asChild>
-            <Link href="https://calendly.com/prospeera7" target="_blank">Schedule a Call</Link>
+          {navLinks.map(({ href, label }) => {
+            const isActive =
+              href === '/' ? pathname === '/' : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                to={href}
+                className={cn(
+                  'text-sm font-medium whitespace-nowrap shrink-0 hover:underline underline-offset-4 transition-colors',
+                  isActive ? 'text-primary font-semibold' : 'text-foreground'
+                )}
+              >
+                {label}
+              </Link>
+            );
+          })}
+          <Button asChild className="whitespace-nowrap shrink-0">
+            <a
+              href="https://calendly.com/prospeera7"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Schedule a Call
+            </a>
           </Button>
         </nav>
 
-        <div className="md:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setIsOpen(!isOpen)}>
+        <div className="md:hidden shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsOpen(!isOpen)}
+            aria-label={isOpen ? 'Close menu' : 'Open menu'}
+          >
             {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            <span className="sr-only">Toggle menu</span>
           </Button>
         </div>
 
         {isOpen && (
-          <div className="absolute top-full left-0 w-full md:hidden bg-background/95 border-t">
-            <nav className="flex flex-col space-y-4 p-4">
+          <div className="absolute top-full left-0 right-0 mt-1 md:hidden bg-background border border-border rounded-lg shadow-xl">
+            <nav className="flex flex-col space-y-2 p-4">
               {navLinks.map(({ href, label }) => (
-                <Link key={href} href={href} className="text-lg font-medium hover:bg-accent p-2 rounded-md" onClick={() => setIsOpen(false)}>
+                <Link
+                  key={href}
+                  to={href}
+                  className={cn(
+                    'text-lg font-medium hover:bg-accent p-2 rounded-md transition-colors',
+                    pathname === href && 'text-primary bg-accent/60'
+                  )}
+                  onClick={() => setIsOpen(false)}
+                >
                   {label}
                 </Link>
               ))}
-              <Link href="https://calendly.com/prospeera7" target="_blank" className="text-lg font-medium hover:bg-accent p-2 rounded-md" onClick={() => setIsOpen(false)}>
+              <a
+                href="https://calendly.com/prospeera7"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-lg font-medium hover:bg-accent p-2 rounded-md transition-colors"
+                onClick={() => setIsOpen(false)}
+              >
                 Schedule a Call
-              </Link>
+              </a>
             </nav>
           </div>
         )}
