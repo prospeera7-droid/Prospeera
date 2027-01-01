@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-
-Sitemap: https://www.prospeera.com/sitemap.xml
+Sitemap: https://prospeera.com/sitemap.xml
